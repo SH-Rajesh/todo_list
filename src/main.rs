@@ -32,6 +32,7 @@ async fn db() -> SqlitePool {
         "
         CREATE TABLE IF NOT EXISTS todos (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT,
             content TEXT
         )
         ",
@@ -53,7 +54,8 @@ async fn get_todo_list(pool: web::Data<SqlitePool>) -> impl Responder {
 }
 
 async fn add_todo(todo: Json<TodoRequest>, pool: web::Data<SqlitePool>) -> impl Responder {
-    sqlx::query("INSERT INTO todos (content) VALUES (?1)")
+    sqlx::query("INSERT INTO todos (title,content) VALUES (?1,?2)")
+        .bind(&todo.title)
         .bind(&todo.content)
         .execute(pool.get_ref())
         .await
@@ -97,7 +99,8 @@ async fn update_todo(
         let msg = format!("Todo with id {} not found", id);
         HttpResponse::NotFound().body(msg)
     } else {
-        sqlx::query("UPDATE todos SET content = ?1 WHERE id = ?2")
+        sqlx::query("UPDATE todos SET title = ?1, content = ?2 WHERE id = ?3")
+            .bind(&todo.title)
             .bind(&todo.content)
             .bind(&id)
             .execute(pool.get_ref())
@@ -132,10 +135,12 @@ async fn delete_todo(id: ActixPath<i64>, pool: web::Data<SqlitePool>) -> impl Re
 #[derive(Serialize, FromRow)]
 struct Todo {
     id: i64,
+    title: String,
     content: String,
 }
 
 #[derive(Deserialize)]
 struct TodoRequest {
+    title: String,
     content: String,
 }
